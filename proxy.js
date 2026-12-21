@@ -32,21 +32,49 @@ const PROXY_PORT = 3000;
 const BACKENDS = ["http://localhost:4001", "http://localhost:4002"];
 
 // ---------------------------------------------------------------------
-// TODO: Round-robin backend selection
+// Round-robin backend selection
 // ---------------------------------------------------------------------
+let nextBackendIndex = 0;
+
 function pickBackend() {
-  throw new Error("pickBackend() is not implemented yet");
+  const backend = BACKENDS[nextBackendIndex];
+  nextBackendIndex = (nextBackendIndex + 1) % BACKENDS.length;
+  return backend;
 }
 
 // ---------------------------------------------------------------------
-// TODO: Token bucket rate limiting
+// Token bucket rate limiting
 // ---------------------------------------------------------------------
 // Requirements: burst capacity of 5 requests per client (each client's
 // bucket starts full with 5 tokens; max capacity is also 5), refilling
 // at 1 request/second. Return true if the request should be allowed,
 // false if it should be blocked.
+const BUCKET_CAPACITY = 5;
+const REFILL_RATE_PER_SECOND = 1;
+const buckets = new Map();
+
 function isAllowed(clientId) {
-  throw new Error("isAllowed() is not implemented yet");
+  const now = Date.now();
+  let bucket = buckets.get(clientId);
+
+  if (!bucket) {
+    bucket = { tokens: BUCKET_CAPACITY, lastRefill: now };
+    buckets.set(clientId, bucket);
+  } else {
+    const elapsedSeconds = (now - bucket.lastRefill) / 1000;
+    bucket.tokens = Math.min(
+      BUCKET_CAPACITY,
+      bucket.tokens + elapsedSeconds * REFILL_RATE_PER_SECOND
+    );
+    bucket.lastRefill = now;
+  }
+
+  if (bucket.tokens >= 1) {
+    bucket.tokens -= 1;
+    return true;
+  }
+
+  return false;
 }
 
 // ---------------------------------------------------------------------
